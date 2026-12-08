@@ -1,0 +1,30 @@
+name: SaaS DevOps CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Build application
+        run: python -m compileall app.py
+      - name: Run automated tests
+        run: python -m unittest discover -v
+      - name: Build Docker image
+        run: docker build -t saas-devops-demo .
+      - name: Test container health endpoint
+        run: |
+          docker run -d --name saas-demo -p 127.0.0.1:5000:5000 saas-devops-demo
+          trap 'docker logs saas-demo; docker rm -f saas-demo' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:5000/health
